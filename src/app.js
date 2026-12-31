@@ -495,6 +495,65 @@
       if (uploadPanelEl) uploadPanelEl.hidden = !isVisible;
     }
 
+    function watchSiteVersion() {
+      if (!/^https?:$/.test(window.location?.protocol) || SusiApp.preloaded.shared ||
+          document.getElementById("preloaded-shared-data")) return;
+      const current = document.querySelector('meta[name="susi-version"]')?.content;
+      if (!current || !/\/(index\.html)?$/.test(window.location.pathname)) return;
+
+      const updateKey = "_susi_update";
+      const page = new URL(window.location.href);
+      const returning = page.searchParams.has(updateKey);
+      if (returning) {
+        // 같은 접속에서 배포 파일 간에 일시적인 차이가 나도 다시 이동하지 않는다.
+        page.searchParams.delete(updateKey);
+        window.history.replaceState(window.history.state, "", page.href);
+      }
+
+      let pending = null;
+      const cancel = () => pending?.abort();
+      function isIdle() {
+        return !uploadPanelEl.hidden && reportEl.hidden && !dataState.loadedRecords.length &&
+          !fileInput.disabled && !fileInput.files.length && document.activeElement !== fileInput;
+      }
+
+      async function checkVersion() {
+        if (!isIdle()) return;
+        cancel();
+        const request = new AbortController();
+        pending = request;
+        const timer = setTimeout(() => request.abort(), 5000);
+        try {
+          const manifest = new URL("version.json", window.location.href);
+          manifest.searchParams.set("t", Date.now());
+          const response = await fetch(manifest, {
+            cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+            redirect: "error", signal: request.signal,
+          });
+          if (!response.ok) return;
+          const { version } = await response.json();
+          if (typeof version !== "string" || !/^[0-9a-f]{16}$/.test(version) ||
+              version === current || request.signal.aborted || !isIdle()) return;
+          const next = new URL(window.location.href);
+          next.searchParams.set(updateKey, version);
+          window.location.replace(next.href);
+        } catch {
+          // 연결 실패, 응답 지연, 파일 선택 시에는 열린 프로그램을 그대로 사용한다.
+        } finally {
+          clearTimeout(timer);
+          if (pending === request) pending = null;
+        }
+      }
+
+      fileInput.addEventListener("click", cancel);
+      fileInput.addEventListener("change", cancel);
+      window.addEventListener("pagehide", cancel);
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) checkVersion();
+      });
+      if (!returning) checkVersion();
+    }
+
     function validateRuntimeLibraries() {
       const missing = [];
       if (typeof XLSX === "undefined" || !XLSX || typeof XLSX.read !== "function" || !XLSX.utils) {
@@ -2210,6 +2269,7 @@ body.protected-export-locked {
       const parser = new DOMParser();
       const sourceHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
       const doc = parser.parseFromString(sourceHtml, "text/html");
+      doc.querySelector('meta[name="susi-version"]')?.remove();
       const heroEl = doc.getElementById("landing-hero");
       const uploadEl = doc.getElementById("upload-panel");
       const reportNode = doc.getElementById("report");
@@ -7488,3 +7548,4 @@ body.protected-export-locked {
     SusiApp.bootstrap = initializePreloadedReport;
     updateBuildInfoText();
     initializePreloadedReport();
+    watchSiteVersion();

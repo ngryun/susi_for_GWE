@@ -16,7 +16,9 @@
 3. **엑셀 업로드** 영역에서 입시 결과 파일(`.xlsx`, `.xls`)을 선택합니다. 여러 해의 파일을 한 번에 올려도 됩니다.
 4. **보고서 생성** 버튼을 누르면 잠시 후 분석 화면이 나타납니다.
 
-> 💡 **온라인으로 바로 쓰기**: 단순한 정적 HTML이라서 [GitHub Pages](https://pages.github.com/), [Netlify](https://www.netlify.com/), [Cloudflare Pages](https://pages.cloudflare.com/) 같은 무료 정적 호스팅에 그대로 올려도 동작합니다.
+**[온라인에서 바로 열기](https://ngryun.github.io/susi_for_GWE/)**
+
+온라인 첫 화면을 열면 같은 사이트의 작은 버전 파일을 확인합니다. 새 버전이 배포됐을 때만 자동으로 전환되고 기존 주소가 유지됩니다. 엑셀을 선택했거나 보고서를 보고 있으면 현재 작업을 유지합니다. 오프라인에서 연 파일과 공유용 보고서는 버전을 확인하지 않습니다.
 
 첫 화면의 강원교육 심볼을 누르면 회전 애니메이션을 멈추거나 다시 재생할 수 있습니다. 기기의 동작 줄이기 설정을 켜면 정지 상태로 시작합니다. 공유용 보고서에는 애니메이션을 포함하지 않습니다.
 
@@ -82,7 +84,7 @@
 
 ## 개발자 가이드
 
-배포물은 `index.html` 단일 파일이지만, 개발은 `src/` 디렉터리의 분리된 소스에서 진행하고 한 파일로 다시 합치는 방식입니다.
+개발은 `src/` 디렉터리에서 진행합니다. 오프라인 사용에는 `index.html` 하나면 됩니다. 온라인 자동 갱신을 사용하려면 같은 빌드에서 생성한 `version.json`을 `index.html`과 같은 디렉터리에 배포하세요.
 
 ```
 src/
@@ -95,6 +97,7 @@ logo_img/                 # 원본 BI, 심볼 영상과 정지 이미지
 tools/
 └── single-file.js        # 빌드 / 추출 / 검증 스크립트
 index.html                # 배포용 단일 파일
+version.json              # 온라인 버전 확인용 빌드 번호
 ```
 
 ### 빌드 명령어
@@ -102,22 +105,22 @@ index.html                # 배포용 단일 파일
 Node.js만 설치되어 있으면 됩니다.
 
 ```bash
-# src/ → index.html 다시 만들기
+# index.html과 version.json 다시 만들기
 node tools/single-file.js build
 
 # 현재 index.html을 src/ 로 다시 분해
 node tools/single-file.js extract
 
-# src/ 와 index.html이 일치하는지 확인
+# 소스와 두 배포 파일이 일치하는지 확인
 node tools/single-file.js check
 ```
 
 ### 작업 흐름
 
 1. `src/app.js`, `src/styles.css`, `src/index.template.html`을 수정합니다.
-2. `node tools/single-file.js build`로 `index.html`을 재생성합니다.
+2. `npm run build`로 `index.html`과 `version.json`을 재생성합니다.
 3. 브라우저로 `index.html`을 열어 동작을 확인합니다.
-4. 커밋에는 `src/`의 수정본과 빌드된 `index.html`을 함께 포함합니다.
+4. `npm run check`와 `node --test`를 실행한 뒤 소스와 두 배포 파일을 함께 커밋합니다.
 
 ## 호환 환경
 

@@ -2,9 +2,11 @@
 
 const fs = require("fs");
 const path = require("path");
+const { createHash } = require("node:crypto");
 
 const ROOT = path.resolve(__dirname, "..");
 const INDEX_PATH = path.join(ROOT, "index.html");
+const VERSION_PATH = path.join(ROOT, "version.json");
 const SRC_DIR = path.join(ROOT, "src");
 const TEMPLATE_PATH = path.join(SRC_DIR, "index.template.html");
 const STYLE_PATH = path.join(SRC_DIR, "styles.css");
@@ -14,6 +16,7 @@ const MOTION_PATH = path.join(SRC_DIR, "brand-motion.js");
 const LOGO_DIR = path.join(ROOT, "logo_img");
 
 const STYLE_TOKEN = "{{INLINE_STYLE}}";
+const VERSION_TOKEN = "{{INLINE_SITE_VERSION}}";
 const APP_TOKEN = "{{INLINE_APP_JS}}";
 const MOTION_TOKEN = "{{INLINE_BRAND_JS}}";
 const BRAND_MEDIA = [
@@ -26,7 +29,7 @@ const VENDOR_SCRIPTS = [
   { name: "plotly", token: "{{INLINE_PLOTLY_JS}}", path: path.join(VENDOR_DIR, "plotly.min.js") },
 ];
 const ALL_INLINE_TOKENS = [
-  STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
+  VERSION_TOKEN, STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
   ...BRAND_MEDIA.map((asset) => asset.token),
   ...VENDOR_SCRIPTS.map((vendor) => vendor.token),
 ];
@@ -83,6 +86,7 @@ function extract() {
   }
 
   let template = html
+    .replace(/(<meta name="susi-version" content=")[a-f0-9]{16}(")/, `$1${VERSION_TOKEN}$2`)
     .replace(motionMatch[0], `<script data-brand-motion>\n${MOTION_TOKEN}\n        </script>`)
     .replace(styleMatch[0], `<style>\n${STYLE_TOKEN}\n  </style>`)
     .replace(appScriptMatch[0], `  <script>\n${APP_TOKEN}\n  </script>\n</body>`);
@@ -109,7 +113,7 @@ function extract() {
   console.log(" - src/brand-motion.js");
 }
 
-function renderHtml() {
+function renderRelease() {
   const template = readUtf8(TEMPLATE_PATH);
   const styles = readUtf8(STYLE_PATH).trimEnd();
   const app = readUtf8(APP_PATH).trimEnd();
@@ -133,25 +137,28 @@ function renderHtml() {
     assertInlineScriptIsHtmlSafe(vendorContent, vendor.path);
     built = replaceToken(built, vendor.token, vendorContent);
   }
-  assertNoInlineTokens(built, "index.html");
-
-  return built;
+  // 버전 자리만 비운 상태로 모든 소스와 내장 미디어를 포함해 빌드마다 같은 기준으로 계산한다.
+  const version = createHash("sha256").update(built).digest("hex").slice(0, 16);
+  const html = replaceToken(built, VERSION_TOKEN, version);
+  assertNoInlineTokens(html, "index.html");
+  return { html, manifest: JSON.stringify({ version }) + "\n" };
 }
 
 function build() {
-  writeUtf8(INDEX_PATH, renderHtml());
-  console.log("build 완료: index.html 재생성");
+  const { html, manifest } = renderRelease();
+  writeUtf8(INDEX_PATH, html);
+  writeUtf8(VERSION_PATH, manifest);
+  console.log("index.html과 version.json을 생성했습니다.");
 }
 
 function check() {
-  const expected = renderHtml();
-  const current = readUtf8(INDEX_PATH);
-  if (current === expected) {
-    console.log("check 통과: index.html이 src 소스와 일치합니다.");
-    return;
+  const { html, manifest } = renderRelease();
+  for (const [file, expected] of [[INDEX_PATH, html], [VERSION_PATH, manifest]]) {
+    if (!fs.existsSync(file) || readUtf8(file) !== expected) {
+      throw new Error(`${path.basename(file)}이 소스와 일치하지 않습니다. npm run build를 실행하세요.`);
+    }
   }
-  console.error("check 실패: index.html이 src 소스와 다릅니다.");
-  process.exitCode = 1;
+  console.log("index.html과 version.json이 소스와 일치합니다.");
 }
 
 function printUsage() {
