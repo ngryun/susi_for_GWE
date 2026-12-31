@@ -18,6 +18,8 @@
 
 > 💡 **온라인으로 바로 쓰기**: 단순한 정적 HTML이라서 [GitHub Pages](https://pages.github.com/), [Netlify](https://www.netlify.com/), [Cloudflare Pages](https://pages.cloudflare.com/) 같은 무료 정적 호스팅에 그대로 올려도 동작합니다.
 
+첫 화면의 강원교육 심볼을 누르면 회전 애니메이션을 멈추거나 다시 재생할 수 있습니다. 기기의 동작 줄이기 설정을 켜면 정지 상태로 시작합니다. 공유용 보고서에는 애니메이션을 포함하지 않습니다.
+
 ## 입력 데이터 양식
 
 대교협 **대입상담프로그램 → 진학관리**에서 받은 엑셀을 그대로 올리면 자동으로 인식합니다.
@@ -86,11 +88,13 @@
 src/
 ├── index.template.html   # HTML 뼈대
 ├── styles.css            # 전체 스타일
-├── app.js                # 메인 앱 로직 (모든 분석·UI)
+├── app.js                # 분석 및 보고서 화면
+├── brand-motion.js       # 첫 화면 로고 재생 제어
 └── vendor/               # 단일 HTML에 포함할 외부 라이브러리
+logo_img/                 # 원본 BI, 심볼 영상과 정지 이미지
 tools/
 └── single-file.js        # 빌드 / 추출 / 검증 스크립트
-index.html                # 배포용 단일 파일 (위 셋을 합친 결과)
+index.html                # 배포용 단일 파일
 ```
 
 ### 빌드 명령어

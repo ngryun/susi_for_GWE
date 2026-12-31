@@ -13,12 +13,29 @@
 </head>
 <body>
   <header id="landing-hero" class="hero">
-    <img
-      id="landing-brand-logo"
-      class="hero-brand-logo"
-      src="{{INLINE_BRAND_LOGO}}"
-      alt="모두가 빛나는 강원교육"
-    />
+    <div class="brand-lockup">
+      <img
+        id="landing-brand-logo"
+        class="hero-brand-logo"
+        src="{{INLINE_BRAND_LOGO}}"
+        alt="모두가 빛나는 강원교육"
+      />
+
+      <div class="brand-player">
+        <video muted loop playsinline disablepictureinpicture disableremoteplayback
+          preload="auto" aria-hidden="true" tabindex="-1"
+          poster="{{INLINE_BRAND_POSTER}}" src="{{INLINE_BRAND_VIDEO}}"></video>
+        <button class="brand-switch" type="button" aria-label="로고 애니메이션 재생" hidden>
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path class="pause-icon" d="M2 1h3v10H2zM7 1h3v10H7z"/>
+            <path class="play-icon" d="M2 1l9 5-9 5z"/>
+          </svg>
+        </button>
+        <script data-brand-motion>
+{{INLINE_BRAND_JS}}
+        </script>
+      </div>
+    </div>
     <h1>수시 입시 결과 분석 프로그램</h1>
     <p>- 2026 강원진학센터 입시분석팀 -</p>
     <div id="hero-build-info" class="hero-build-info"></div>

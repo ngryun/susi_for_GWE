@@ -2216,7 +2216,11 @@ body.protected-export-locked {
       const statusNode = doc.getElementById("status");
       const modalNode = doc.getElementById("detail-modal");
       const sharedExportModalNode = doc.getElementById("shared-export-modal");
-      if (heroEl) heroEl.hidden = true;
+      if (heroEl) {
+        heroEl.hidden = true;
+        heroEl.querySelector(".brand-player")?.remove();
+        heroEl.querySelector(".brand-lockup")?.classList.remove("has-film");
+      }
       if (uploadEl) uploadEl.hidden = true;
       if (reportNode) {
         reportNode.hidden = false;
