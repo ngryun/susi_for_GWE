@@ -84,11 +84,54 @@
   <footer class="site-footer">
     <p>2026 강원진학센터 입시분석팀<span class="team-members">(김신우, 원광연, 김재림, 고준희, 박상근, 남궁연)</span></p>
     <div class="release-info">
-      <span>버전 <strong id="release-version">{{INLINE_VERSION_LABEL}}</strong></span>
+      <button id="release-button" type="button" aria-haspopup="dialog" aria-controls="release-history"
+        aria-labelledby="release-version release-title" title="버전별 업데이트 내역 보기">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4v5h5M3.4 9a9 9 0 1 1 .3 7M12 7v5l3.5 2"/>
+        </svg>
+        버전 <strong id="release-version">{{INLINE_VERSION_LABEL}}</strong>
+      </button>
       <span title="한국 시간 기준">최종 업데이트 <time datetime="{{INLINE_UPDATED_AT}}">{{INLINE_UPDATED_KST}}</time></span>
       <span id="release-status" role="status" hidden></span>
     </div>
   </footer>
+
+  <dialog id="release-history" aria-labelledby="release-title">
+    <div class="release-sheet">
+      <div class="release-heading">
+        <h2 id="release-title">업데이트 내역</h2>
+        <button type="button" id="release-close" aria-label="업데이트 내역 닫기">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M6 18 18 6"/>
+          </svg>
+        </button>
+      </div>
+      <ol id="release-list" tabindex="0" aria-label="버전별 변경 사항">
+        <li>
+          <div class="release-meta">
+            <h3>v1.1</h3>
+            <time datetime="2026-12-31">2026.12.31</time>
+          </div>
+          <ul>
+            <li>화면 하단의 <strong>버전 번호</strong>를 누르면 변경 사항이 최신순으로 열립니다.</li>
+            <li>저장한 보고서에서도 오프라인으로 업데이트 내역을 볼 수 있습니다.</li>
+          </ul>
+        </li>
+        <li>
+          <div class="release-meta">
+            <h3>v1.0</h3>
+            <time datetime="2026-12-31">2026.12.31</time>
+          </div>
+          <ul>
+            <li><strong>조건별조회</strong>에서 ‘강원대 간호’처럼 대학과 학과를 함께 검색할 수 있습니다.</li>
+            <li><strong>지원경향조회</strong>에 학급·전교과 등급대·합격 여부 필터를 추가했습니다.</li>
+            <li>첫 화면의 <strong>강원교육 심볼</strong>을 누르면 회전을 멈추거나 다시 시작합니다.</li>
+            <li>온라인 접속 시 <strong>새 버전을 자동으로 불러오고</strong> 하단에 업데이트 시각을 표시합니다.</li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+  </dialog>
 
   <div id="detail-modal" class="detail-modal" hidden>
     <div class="detail-modal-backdrop" data-modal-close="true"></div>

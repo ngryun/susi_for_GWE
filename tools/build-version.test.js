@@ -6,6 +6,21 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
+test("업데이트 내역은 배포 버전과 날짜가 일치하고 v1.0까지 최신순으로 빠짐없이 표시된다", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const { displayVersion, updatedAt } = JSON.parse(fs.readFileSync(path.join(__dirname, "../version.json"), "utf8"));
+  const history = html.match(/<ol id="release-list"[^>]*>([\s\S]*?)<\/ol>/)?.[1];
+  assert.ok(history, "업데이트 내역이 없습니다.");
+  const entries = [...history.matchAll(/<h3>(v\d+\.\d+)<\/h3>\s*<time datetime="([^"]+)">([^<]+)<\/time>\s*<\/div>\s*<ul>([\s\S]*?)<\/ul>/g)];
+  assert.equal(entries[0]?.[1], displayVersion, "새 버전의 업데이트 내역을 맨 앞에 추가하세요.");
+  assert.equal(entries[0][2], new Date(Date.parse(updatedAt) + 9 * 3600000).toISOString().slice(0, 10));
+  entries.forEach(([, label, date, shown, changes], index) => {
+    assert.equal(label, `v1.${entries.length - index - 1}`);
+    assert.equal(shown, date.replaceAll("-", "."));
+    assert.match(changes, /<li>\s*\S/);
+  });
+});
+
 function setup(t) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "susi-build-"));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));

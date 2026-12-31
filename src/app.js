@@ -190,6 +190,9 @@
     const generateProgressDetailEl = document.getElementById("generate-progress-detail");
     const landingHeroEl = document.getElementById("landing-hero");
     const uploadPanelEl = document.getElementById("upload-panel");
+    const releaseButton = document.getElementById("release-button");
+    const releaseDialog = document.getElementById("release-history");
+    const releaseClose = document.getElementById("release-close");
     const detailModalEl = document.getElementById("detail-modal");
     const detailModalTitleEl = document.getElementById("detail-modal-title");
     const detailModalSubtitleEl = document.getElementById("detail-modal-subtitle");
@@ -453,6 +456,36 @@
       if (landingHeroEl) landingHeroEl.hidden = !isVisible;
       if (uploadPanelEl) uploadPanelEl.hidden = !isVisible;
     }
+
+    releaseButton.addEventListener("click", () => {
+      const version = document.getElementById("release-version").textContent;
+      for (const meta of releaseDialog.querySelectorAll(".release-meta")) {
+        if (meta.querySelector("h3").textContent !== version || meta.hasAttribute("aria-current")) continue;
+        meta.setAttribute("aria-current", "true");
+        const tag = document.createElement("span");
+        tag.textContent = "현재 버전";
+        meta.querySelector("h3").after(tag);
+      }
+      if (releaseDialog.showModal) {
+        releaseDialog.showModal();
+      } else {
+        releaseDialog.setAttribute("open", "");
+        releaseClose.focus();
+      }
+      document.getElementById("release-list").scrollTop = 0;
+    });
+    function closeReleaseHistory() {
+      if (releaseDialog.close) releaseDialog.close();
+      else releaseDialog.removeAttribute("open");
+      releaseButton.focus({ preventScroll: true });
+    }
+    releaseClose.addEventListener("click", closeReleaseHistory);
+    releaseDialog.addEventListener("click", (event) => {
+      if (event.target === releaseDialog) closeReleaseHistory();
+    });
+    releaseDialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !releaseDialog.close) closeReleaseHistory();
+    });
 
     function watchSiteVersion() {
       if (!/^https?:$/.test(window.location?.protocol) || SusiApp.preloaded.shared ||
@@ -2254,6 +2287,7 @@ body.protected-export-locked {
       const doc = parser.parseFromString(sourceHtml, "text/html");
       doc.querySelector('meta[name="susi-version"]')?.remove();
       doc.getElementById("release-status")?.remove();
+      doc.getElementById("release-history")?.removeAttribute("open");
       const heroEl = doc.getElementById("landing-hero");
       const uploadEl = doc.getElementById("upload-panel");
       const reportNode = doc.getElementById("report");
