@@ -2,6 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -90,7 +91,7 @@ function extract() {
 
   let template = html
     .replace(/(<meta name="susi-version" content=")[a-f0-9]{16}(")/, `$1${VERSION_TOKEN}$2`)
-    .replace(/(<strong id="release-version">)[a-f0-9]{8}(<\/strong>)/, `$1${LABEL_TOKEN}$2`)
+    .replace(/(<strong id="release-version">)(?:v\d+\.\d+|[a-f0-9]{8})(<\/strong>)/, `$1${LABEL_TOKEN}$2`)
     .replace(/<time datetime="[^"]+">[^<]+<\/time>/, `<time datetime="${UPDATED_TOKEN}">${KST_TOKEN}</time>`)
     .replace(motionMatch[0], `<script data-brand-motion>\n${MOTION_TOKEN}\n        </script>`)
     .replace(styleMatch[0], `<style>\n${STYLE_TOKEN}\n  </style>`)
@@ -118,20 +119,42 @@ function extract() {
   console.log(" - src/brand-motion.js");
 }
 
-function releaseTime(version) {
-  // 같은 소스로 다시 빌드하거나 다른 시간대에서 검사할 때는 최초 빌드 시각을 유지한다.
+function committedRelease() {
+  // 한 번의 업데이트를 준비하면서 여러 번 빌드해도 번호는 한 번만 올린다.
+  if (!fs.existsSync(path.join(ROOT, ".git"))) return null;
+  const result = spawnSync("git", ["show", "HEAD:version.json"], { cwd: ROOT, encoding: "utf8" });
+  return result.status === 0 ? JSON.parse(result.stdout) : null;
+}
+
+function releaseInfo(built) {
+  const committed = committedRelease();
+  let local = null;
   if (fs.existsSync(VERSION_PATH)) {
-    let previous;
     try {
-      previous = JSON.parse(readUtf8(VERSION_PATH));
+      local = JSON.parse(readUtf8(VERSION_PATH));
     } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
+      // 작업 중 버전 파일이 손상되어도 마지막 커밋으로 복원할 수 있다.
+      if (!committed || !(error instanceof SyntaxError)) throw error;
     }
-    const stamp = previous?.updatedAt;
-    if (previous?.version === version && Number.isFinite(Date.parse(stamp)) &&
-        new Date(stamp).toISOString() === stamp) return stamp;
   }
-  return new Date().toISOString();
+  const base = committed ?? local;
+  // 화면 번호를 내부 식별자에도 포함해 이전 화면으로 되돌린 경우에도 업데이트를 감지한다.
+  const source = createHash("sha256").update(built);
+  const idFor = (label) => source.copy().update(label).digest("hex").slice(0, 16);
+  let displayVersion = "v1.0";
+  if (base?.displayVersion != null) {
+    const parts = typeof base.displayVersion === "string" && /^v(\d+)\.(\d+)$/.exec(base.displayVersion);
+    if (!parts) throw new Error("version.json의 displayVersion 형식은 v1.0과 같아야 합니다.");
+    displayVersion = base.version === idFor(base.displayVersion)
+      ? base.displayVersion
+      : `v${parts[1]}.${Number(parts[2]) + 1}`;
+  }
+  const version = idFor(displayVersion);
+  const stamp = [base, local].find((entry) => entry?.version === version)?.updatedAt;
+  const updatedAt = Number.isFinite(Date.parse(stamp)) && new Date(stamp).toISOString() === stamp
+    ? stamp
+    : new Date().toISOString();
+  return { version, displayVersion, updatedAt };
 }
 
 function formatKoreanTime(updatedAt) {
@@ -167,15 +190,14 @@ function renderRelease() {
     assertInlineScriptIsHtmlSafe(vendorContent, vendor.path);
     built = replaceToken(built, vendor.token, vendorContent);
   }
-  // 자동 생성되는 버전과 날짜를 제외한 페이지 내용으로 버전을 결정한다.
-  const version = createHash("sha256").update(built).digest("hex").slice(0, 16);
-  const updatedAt = releaseTime(version);
+  const release = releaseInfo(built);
+  const { version, displayVersion, updatedAt } = release;
   let html = replaceToken(built, VERSION_TOKEN, version);
-  html = replaceToken(html, LABEL_TOKEN, version.slice(0, 8));
+  html = replaceToken(html, LABEL_TOKEN, displayVersion);
   html = replaceToken(html, UPDATED_TOKEN, updatedAt);
   html = replaceToken(html, KST_TOKEN, formatKoreanTime(updatedAt));
   assertNoInlineTokens(html, "index.html");
-  return { html, manifest: JSON.stringify({ version, updatedAt }) + "\n" };
+  return { html, manifest: JSON.stringify(release) + "\n" };
 }
 
 function build() {
