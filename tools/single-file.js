@@ -17,6 +17,9 @@ const LOGO_DIR = path.join(ROOT, "logo_img");
 
 const STYLE_TOKEN = "{{INLINE_STYLE}}";
 const VERSION_TOKEN = "{{INLINE_SITE_VERSION}}";
+const LABEL_TOKEN = "{{INLINE_VERSION_LABEL}}";
+const UPDATED_TOKEN = "{{INLINE_UPDATED_AT}}";
+const KST_TOKEN = "{{INLINE_UPDATED_KST}}";
 const APP_TOKEN = "{{INLINE_APP_JS}}";
 const MOTION_TOKEN = "{{INLINE_BRAND_JS}}";
 const BRAND_MEDIA = [
@@ -29,7 +32,7 @@ const VENDOR_SCRIPTS = [
   { name: "plotly", token: "{{INLINE_PLOTLY_JS}}", path: path.join(VENDOR_DIR, "plotly.min.js") },
 ];
 const ALL_INLINE_TOKENS = [
-  VERSION_TOKEN, STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
+  VERSION_TOKEN, LABEL_TOKEN, UPDATED_TOKEN, KST_TOKEN, STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
   ...BRAND_MEDIA.map((asset) => asset.token),
   ...VENDOR_SCRIPTS.map((vendor) => vendor.token),
 ];
@@ -87,6 +90,8 @@ function extract() {
 
   let template = html
     .replace(/(<meta name="susi-version" content=")[a-f0-9]{16}(")/, `$1${VERSION_TOKEN}$2`)
+    .replace(/(<strong id="release-version">)[a-f0-9]{8}(<\/strong>)/, `$1${LABEL_TOKEN}$2`)
+    .replace(/<time datetime="[^"]+">[^<]+<\/time>/, `<time datetime="${UPDATED_TOKEN}">${KST_TOKEN}</time>`)
     .replace(motionMatch[0], `<script data-brand-motion>\n${MOTION_TOKEN}\n        </script>`)
     .replace(styleMatch[0], `<style>\n${STYLE_TOKEN}\n  </style>`)
     .replace(appScriptMatch[0], `  <script>\n${APP_TOKEN}\n  </script>\n</body>`);
@@ -113,6 +118,31 @@ function extract() {
   console.log(" - src/brand-motion.js");
 }
 
+function releaseTime(version) {
+  // 같은 소스로 다시 빌드하거나 다른 시간대에서 검사할 때는 최초 빌드 시각을 유지한다.
+  if (fs.existsSync(VERSION_PATH)) {
+    let previous;
+    try {
+      previous = JSON.parse(readUtf8(VERSION_PATH));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    const stamp = previous?.updatedAt;
+    if (previous?.version === version && Number.isFinite(Date.parse(stamp)) &&
+        new Date(stamp).toISOString() === stamp) return stamp;
+  }
+  return new Date().toISOString();
+}
+
+function formatKoreanTime(updatedAt) {
+  const parts = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(new Date(updatedAt));
+  const { year, month, day, hour, minute } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}.${month}.${day} ${hour}:${minute}`;
+}
+
 function renderRelease() {
   const template = readUtf8(TEMPLATE_PATH);
   const styles = readUtf8(STYLE_PATH).trimEnd();
@@ -137,11 +167,15 @@ function renderRelease() {
     assertInlineScriptIsHtmlSafe(vendorContent, vendor.path);
     built = replaceToken(built, vendor.token, vendorContent);
   }
-  // 버전 자리만 비운 상태로 모든 소스와 내장 미디어를 포함해 빌드마다 같은 기준으로 계산한다.
+  // 자동 생성되는 버전과 날짜를 제외한 페이지 내용으로 버전을 결정한다.
   const version = createHash("sha256").update(built).digest("hex").slice(0, 16);
-  const html = replaceToken(built, VERSION_TOKEN, version);
+  const updatedAt = releaseTime(version);
+  let html = replaceToken(built, VERSION_TOKEN, version);
+  html = replaceToken(html, LABEL_TOKEN, version.slice(0, 8));
+  html = replaceToken(html, UPDATED_TOKEN, updatedAt);
+  html = replaceToken(html, KST_TOKEN, formatKoreanTime(updatedAt));
   assertNoInlineTokens(html, "index.html");
-  return { html, manifest: JSON.stringify({ version }) + "\n" };
+  return { html, manifest: JSON.stringify({ version, updatedAt }) + "\n" };
 }
 
 function build() {

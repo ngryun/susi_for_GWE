@@ -39,7 +39,6 @@
     </div>
     <h1>수시 입시 결과 분석 프로그램</h1>
     <p>- 2026 강원진학센터 입시분석팀 -</p>
-    <div id="hero-build-info" class="hero-build-info"></div>
   </header>
 
   <section id="upload-panel" class="panel">
@@ -82,7 +81,14 @@
       </div>
     </div>
   </div>
-  <footer class="site-footer">2026 강원진학센터 입시분석팀(김신우, 원광연, 김재림, 고준희, 박상근, 남궁연)</footer>
+  <footer class="site-footer">
+    <p>2026 강원진학센터 입시분석팀<span class="team-members">(김신우, 원광연, 김재림, 고준희, 박상근, 남궁연)</span></p>
+    <div class="release-info">
+      <span>버전 <strong id="release-version">{{INLINE_VERSION_LABEL}}</strong></span>
+      <span title="한국 시간 기준">최종 업데이트 <time datetime="{{INLINE_UPDATED_AT}}">{{INLINE_UPDATED_KST}}</time></span>
+      <span id="release-status" role="status" hidden></span>
+    </div>
+  </footer>
 
   <div id="detail-modal" class="detail-modal" hidden>
     <div class="detail-modal-backdrop" data-modal-close="true"></div>

@@ -116,21 +116,48 @@
       font-size: 14px;
       font-weight: 400;
     }
-    .hero-build-info {
-      margin-top: 8px;
-      color: var(--text-tertiary);
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
-    }
     .site-footer {
       margin: 40px auto 32px;
-      padding: 0 24px;
+      padding: 0 16px;
       text-align: center;
-      color: var(--text-secondary);
+      color: #606977;
       font-size: 12px;
       font-weight: 500;
-      letter-spacing: 0.01em;
+      word-break: keep-all;
+    }
+    .team-members { display: inline-block; text-wrap: balance; }
+    .release-info {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 16px;
+      margin-top: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+    .release-info > span { white-space: nowrap; }
+    .release-info strong, .release-info time {
+      margin-left: 2px;
+      font-weight: 600;
+      color: #374151;
+    }
+    .release-current {
+      color: #046749;
+      background: var(--success-light);
+      border: 1px solid #bcebd8;
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-weight: 600;
+    }
+    .release-current::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 9px;
+      border: solid currentColor;
+      border-width: 0 1.6px 1.6px 0;
+      transform: translateY(-1px) rotate(45deg);
+      margin-right: 7px;
     }
 
     /* Upload Panel */
@@ -378,13 +405,6 @@
       font-weight: 700;
       color: var(--text-primary);
       letter-spacing: -0.025em;
-    }
-    .header-build-info {
-      text-align: center;
-      color: var(--text-tertiary);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
     }
     .main-content { min-width: 0; }
 

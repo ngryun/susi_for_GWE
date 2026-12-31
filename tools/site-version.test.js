@@ -24,6 +24,8 @@ function openApp({ href = base, shared = false, preloaded = false, selected = fa
   input.files = selected ? [{}] : [];
   const report = document.getElementById("report");
   report.hidden = true;
+  const badge = document.getElementById("release-status");
+  badge.hidden = true;
   const requests = [], navigations = [];
   const location = new URL(href);
   location.replace = (url) => navigations.push(url);
@@ -36,7 +38,7 @@ function openApp({ href = base, shared = false, preloaded = false, selected = fa
     return reply ? reply() : { ok: true, json: async () => ({ version: next }) };
   };
   vm.runInNewContext(source, { window, document, fetch, URL, AbortController, setTimeout, clearTimeout });
-  return { input, report, window, requests, navigations };
+  return { input, report, badge, window, requests, navigations };
 }
 
 test("버전이 다르면 같은 경로에서 한 번만 갱신하고 기존 주소의 쿼리와 해시를 유지한다", async () => {
@@ -56,19 +58,33 @@ test("버전이 다르면 같은 경로에서 한 번만 갱신하고 기존 주
   const updated = openApp({ href: app.navigations[0] });
   await flush();
   assert.equal(updated.window.location.href, href);
-  assert.equal(updated.requests.length, 0);
+  assert.equal(updated.requests.length, 1);
+  assert.equal(updated.badge.textContent, "새 버전 있음");
   assert.equal(updated.navigations.length, 0);
 });
 
-test("최신 버전이거나 버전 검사가 실패하면 현재 화면을 유지한다", async () => {
+test("일반 접속과 자동 전환 직후 모두 실제 배포본과 같을 때만 최신 버전으로 표시한다", async () => {
+  for (const href of [base, base + "?_susi_update=" + current]) {
+    const app = openApp({ href, reply: () => ({ ok: true, json: async () => ({ version: current }) }) });
+    assert.equal(app.badge.textContent, "버전 확인 중");
+    await flush();
+    assert.equal(app.badge.hidden, false);
+    assert.equal(app.badge.textContent, "최신 버전");
+    assert.equal(app.badge.className, "release-current");
+    assert.equal(app.window.location.href, base);
+    assert.equal(app.navigations.length, 0);
+  }
+});
+
+test("버전 확인이 실패하면 현재 화면을 유지하고 확인할 수 없음을 표시한다", async () => {
   for (const reply of [
-    () => ({ ok: true, json: async () => ({ version: current }) }),
     () => ({ ok: true, json: async () => ({ version: "invalid" }) }),
     () => ({ ok: false, json: async () => ({ version: next }) }),
     () => { throw new Error("offline"); },
   ]) {
     const app = openApp({ reply });
     await flush();
+    assert.equal(app.badge.textContent, "버전 확인 불가");
     assert.equal(app.requests.length, 1);
     assert.equal(app.navigations.length, 0);
   }
@@ -81,6 +97,7 @@ test("로컬 파일, 저장한 보고서, 파일을 선택한 화면에서는 �
   ]) {
     const app = openApp(options);
     await flush();
+    assert.equal(app.badge.hidden, true);
     assert.equal(app.requests.length, 0);
     assert.equal(app.navigations.length, 0);
   }
@@ -97,6 +114,8 @@ test("버전 확인 도중 파일 선택을 시작하거나 보고서를 열면 
     const app = openApp();
     interrupt(app);
     await flush();
+    assert.notEqual(app.badge.textContent, "최신 버전");
+    assert.notEqual(app.badge.textContent, "버전 확인 중");
     assert.equal(app.requests.length, 1);
     assert.equal(app.navigations.length, 0);
   }

@@ -189,7 +189,6 @@
     const generateProgressPercentEl = document.getElementById("generate-progress-percent");
     const generateProgressDetailEl = document.getElementById("generate-progress-detail");
     const landingHeroEl = document.getElementById("landing-hero");
-    const heroBuildInfoEl = document.getElementById("hero-build-info");
     const uploadPanelEl = document.getElementById("upload-panel");
     const detailModalEl = document.getElementById("detail-modal");
     const detailModalTitleEl = document.getElementById("detail-modal-title");
@@ -450,46 +449,6 @@
       if (statusMessage) setStatus(statusMessage);
     }
 
-    function getBuildTimestampSource() {
-      const ns = window.SusiApp && window.SusiApp.preloaded;
-      if (ns && typeof ns.buildUtc === "string" && ns.buildUtc.trim()) {
-        return ns.buildUtc;
-      }
-      if (typeof document.lastModified === "string" && document.lastModified.trim()) {
-        return document.lastModified;
-      }
-      return "";
-    }
-
-    function formatBuildTimestamp(value) {
-      if (!value) return "";
-      const parsed = new Date(value);
-      if (!Number.isFinite(parsed.getTime())) return "";
-      return new Intl.DateTimeFormat("ko-KR", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(parsed);
-    }
-
-    function updateBuildInfoText() {
-      const formatted = formatBuildTimestamp(getBuildTimestampSource());
-      const message = formatted ? `프로그램 마지막 업데이트: ${formatted}` : "";
-      if (heroBuildInfoEl) {
-        heroBuildInfoEl.textContent = message;
-        heroBuildInfoEl.hidden = !message;
-      }
-      const headerBuildInfoEl = document.getElementById("header-build-info");
-      if (headerBuildInfoEl) {
-        headerBuildInfoEl.textContent = message;
-        headerBuildInfoEl.hidden = !message;
-      }
-    }
-
     function setLandingVisibility(isVisible) {
       if (landingHeroEl) landingHeroEl.hidden = !isVisible;
       if (uploadPanelEl) uploadPanelEl.hidden = !isVisible;
@@ -510,18 +469,34 @@
         window.history.replaceState(window.history.state, "", page.href);
       }
 
+      const badge = document.getElementById("release-status");
+      const latest = "최신 버전";
+      function showVersionStatus(message) {
+        if (!badge) return;
+        badge.hidden = !message;
+        badge.textContent = message;
+        badge.className = message === latest ? "release-current" : "";
+      }
+
       let pending = null;
-      const cancel = () => pending?.abort();
+      function cancel() {
+        if (!pending) return;
+        pending.abort();
+        pending = null;
+        showVersionStatus("");
+      }
       function isIdle() {
         return !uploadPanelEl.hidden && reportEl.hidden && !dataState.loadedRecords.length &&
           !fileInput.disabled && !fileInput.files.length && document.activeElement !== fileInput;
       }
 
-      async function checkVersion() {
+      async function checkVersion(allowUpdate = true) {
         if (!isIdle()) return;
         cancel();
         const request = new AbortController();
         pending = request;
+        showVersionStatus("버전 확인 중");
+        let status = "버전 확인 불가";
         const timer = setTimeout(() => request.abort(), 5000);
         try {
           const manifest = new URL("version.json", window.location.href);
@@ -532,8 +507,13 @@
           });
           if (!response.ok) return;
           const { version } = await response.json();
-          if (typeof version !== "string" || !/^[0-9a-f]{16}$/.test(version) ||
-              version === current || request.signal.aborted || !isIdle()) return;
+          if (typeof version !== "string" || !/^[0-9a-f]{16}$/.test(version) || request.signal.aborted) return;
+          if (version === current) {
+            status = latest;
+            return;
+          }
+          status = "새 버전 있음";
+          if (!allowUpdate || !isIdle()) return;
           const next = new URL(window.location.href);
           next.searchParams.set(updateKey, version);
           window.location.replace(next.href);
@@ -541,7 +521,10 @@
           // 연결 실패, 응답 지연, 파일 선택 시에는 열린 프로그램을 그대로 사용한다.
         } finally {
           clearTimeout(timer);
-          if (pending === request) pending = null;
+          if (pending === request) {
+            pending = null;
+            showVersionStatus(status);
+          }
         }
       }
 
@@ -551,7 +534,8 @@
       window.addEventListener("pageshow", (event) => {
         if (event.persisted) checkVersion();
       });
-      if (!returning) checkVersion();
+      // 자동 전환 직후에도 실제 배포본과 대조하되 두 번 이동하지 않는다.
+      checkVersion(!returning);
     }
 
     function validateRuntimeLibraries() {
@@ -1849,7 +1833,6 @@
   const encryptedPayload = ${JSON.stringify(encryptedPayload)};
   const ns = (window.SusiApp = window.SusiApp || { preloaded: {} });
   ns.preloaded = ns.preloaded || {};
-  ns.preloaded.buildUtc = new Date().toISOString();
   ns.preloaded.shared = true;
 
   const style = document.createElement("style");
@@ -2270,6 +2253,7 @@ body.protected-export-locked {
       const sourceHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
       const doc = parser.parseFromString(sourceHtml, "text/html");
       doc.querySelector('meta[name="susi-version"]')?.remove();
+      doc.getElementById("release-status")?.remove();
       const heroEl = doc.getElementById("landing-hero");
       const uploadEl = doc.getElementById("upload-panel");
       const reportNode = doc.getElementById("report");
@@ -2316,7 +2300,6 @@ body.protected-export-locked {
           "(() => {",
           "  const ns = (window.SusiApp = window.SusiApp || { preloaded: {} });",
           "  ns.preloaded = ns.preloaded || {};",
-          `  ns.preloaded.buildUtc = ${serializeForInlineScript(new Date().toISOString())};`,
           "  ns.preloaded.shared = true;",
           `  ns.preloaded.data = ${serializeForInlineScript(packRecordsForShared(records))};`,
           `  ns.preloaded.studentCsat = ${serializeForInlineScript(studentCsatData)};`,
@@ -2611,7 +2594,6 @@ body.protected-export-locked {
               </div>`}
             </div>
           <h2 class="university-title">수시 입시 결과 분석 프로그램</h2>
-          <div id="header-build-info" class="header-build-info"></div>
           ${(metaYears.length > 1 || hasMultipleLocationTypes(metaAllRecords)) ? `<div class="global-filter-row">
             ${metaYears.length > 1 ? `<div class="year-filter-bar" id="year-filter-bar">
               <span class="year-filter-heading">
@@ -2881,7 +2863,6 @@ body.protected-export-locked {
         });
       });
 
-      updateBuildInfoText();
       updateStickyTabOffset();
       bindSharedExportButton();
       bindGradeBandModeToggles(records);
@@ -7546,6 +7527,5 @@ body.protected-export-locked {
     }
 
     SusiApp.bootstrap = initializePreloadedReport;
-    updateBuildInfoText();
     initializePreloadedReport();
     watchSiteVersion();
