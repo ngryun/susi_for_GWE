@@ -1,0 +1,71 @@
+{
+  "version": "1feb5181f8f67fe5",
+  "areas": {
+    "app": "b11c7ed375b27671",
+    "upload": "023bdc36f7eacddb",
+    "history": "3cc9f27ef8e9ea06",
+    "subject": "2c29e9aeb10d1bb4",
+    "sharing": "566274473e996043",
+    "year": "793ccc7bc2529a75",
+    "condition": "e3d4f1042431bc73",
+    "download": "cc7485ebdfb1e12f",
+    "plot": "3a111de584477f7a",
+    "detail": "bada054024553472",
+    "stats": "08a7d4d48e6801fb",
+    "university": "84230a971e1fb9b0",
+    "grade": "99e49c4dc5896728",
+    "trend": "2c08e58a2c339cf2",
+    "trendFilter": "124578c5fadbf16d",
+    "style": "cc823b4d84044fee",
+    "landing": "9b71bdd6c521248f",
+    "brand": "e918876020319499"
+  },
+  "buttons": {
+    "generate-btn": "보고서 생성",
+    "detail-modal-back": "뒤로",
+    "detail-modal-export": "엑셀 저장",
+    "detail-modal-close": "닫기",
+    "protectedSharedUnlock": "열기",
+    "cancelSharedExport": "취소",
+    "export-shared-html-btn": "공유용 HTML 저장",
+    "export-active-page-html-btn": "현재 페이지 HTML 저장",
+    "condition-finder-open-btn": "조건 적용 상세보기",
+    "condition-finder-clear-btn": "전체 조건 비우기",
+    "condition-region-select-all": "모두 선택",
+    "condition-region-clear": "모두 해제",
+    "univ-search-reset": "검색 초기화",
+    "univ-finder-clear-btn": "선택 비우기",
+    "dept-search-reset": "검색 초기화",
+    "dept-finder-clear-btn": "선택 비우기",
+    "subtype-search-reset": "검색 초기화",
+    "subtype-finder-clear-btn": "선택 비우기",
+    "condition-analytics-back": "← 조건 선택"
+  },
+  "entries": [
+    {
+      "displayVersion": "v1.2",
+      "date": "2026-12-31",
+      "changes": [
+        "새 버전이 나올 때마다 업데이트 날짜와 변경된 기능이 이 목록에 자동으로 추가됩니다."
+      ]
+    },
+    {
+      "displayVersion": "v1.1",
+      "date": "2026-12-31",
+      "changes": [
+        "화면 하단의 **버전 번호**를 누르면 변경 사항이 최신순으로 열립니다.",
+        "저장한 보고서에서도 오프라인으로 업데이트 내역을 볼 수 있습니다."
+      ]
+    },
+    {
+      "displayVersion": "v1.0",
+      "date": "2026-12-31",
+      "changes": [
+        "**조건별조회**에서 ‘강원대 간호’처럼 대학과 학과를 함께 검색할 수 있습니다.",
+        "**지원경향조회**에 학급·전교과 등급대·합격 여부 필터를 추가했습니다.",
+        "첫 화면의 **강원교육 심볼**을 누르면 회전을 멈추거나 다시 시작합니다.",
+        "온라인 접속 시 **새 버전을 자동으로 불러오고** 하단에 업데이트 시각을 표시합니다."
+      ]
+    }
+  ]
+}

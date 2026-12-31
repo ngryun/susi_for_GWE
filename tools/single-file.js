@@ -4,10 +4,12 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
+const { fingerprints, buttonLabels, makeHistory, renderHistory } = require("./release-history");
 
 const ROOT = path.resolve(__dirname, "..");
 const INDEX_PATH = path.join(ROOT, "index.html");
 const VERSION_PATH = path.join(ROOT, "version.json");
+const HISTORY_PATH = path.join(ROOT, "release-history.json");
 const SRC_DIR = path.join(ROOT, "src");
 const TEMPLATE_PATH = path.join(SRC_DIR, "index.template.html");
 const STYLE_PATH = path.join(SRC_DIR, "styles.css");
@@ -19,6 +21,7 @@ const LOGO_DIR = path.join(ROOT, "logo_img");
 const STYLE_TOKEN = "{{INLINE_STYLE}}";
 const VERSION_TOKEN = "{{INLINE_SITE_VERSION}}";
 const LABEL_TOKEN = "{{INLINE_VERSION_LABEL}}";
+const HISTORY_TOKEN = "{{INLINE_RELEASE_HISTORY}}";
 const UPDATED_TOKEN = "{{INLINE_UPDATED_AT}}";
 const KST_TOKEN = "{{INLINE_UPDATED_KST}}";
 const APP_TOKEN = "{{INLINE_APP_JS}}";
@@ -33,7 +36,7 @@ const VENDOR_SCRIPTS = [
   { name: "plotly", token: "{{INLINE_PLOTLY_JS}}", path: path.join(VENDOR_DIR, "plotly.min.js") },
 ];
 const ALL_INLINE_TOKENS = [
-  VERSION_TOKEN, LABEL_TOKEN, UPDATED_TOKEN, KST_TOKEN, STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
+  VERSION_TOKEN, LABEL_TOKEN, HISTORY_TOKEN, UPDATED_TOKEN, KST_TOKEN, STYLE_TOKEN, APP_TOKEN, MOTION_TOKEN,
   ...BRAND_MEDIA.map((asset) => asset.token),
   ...VENDOR_SCRIPTS.map((vendor) => vendor.token),
 ];
@@ -90,6 +93,7 @@ function extract() {
   }
 
   let template = html
+    .replace(/(<ol id="release-list"[^>]*>)[\s\S]*?(<\/ol>)/, `$1\n${HISTORY_TOKEN}\n      $2`)
     .replace(/(<meta name="susi-version" content=")[a-f0-9]{16}(")/, `$1${VERSION_TOKEN}$2`)
     .replace(/(<strong id="release-version">)(?:v\d+\.\d+|[a-f0-9]{8})(<\/strong>)/, `$1${LABEL_TOKEN}$2`)
     .replace(/<time datetime="[^"]+">[^<]+<\/time>/, `<time datetime="${UPDATED_TOKEN}">${KST_TOKEN}</time>`)
@@ -119,24 +123,29 @@ function extract() {
   console.log(" - src/brand-motion.js");
 }
 
-function committedRelease() {
+function committedJson(file) {
   // 한 번의 업데이트를 준비하면서 여러 번 빌드해도 번호는 한 번만 올린다.
   if (!fs.existsSync(path.join(ROOT, ".git"))) return null;
-  const result = spawnSync("git", ["show", "HEAD:version.json"], { cwd: ROOT, encoding: "utf8" });
+  const result = spawnSync("git", ["show", "HEAD:" + path.basename(file)], { cwd: ROOT, encoding: "utf8" });
   return result.status === 0 ? JSON.parse(result.stdout) : null;
 }
 
-function releaseInfo(built) {
-  const committed = committedRelease();
+function localJson(file, committed) {
   let local = null;
-  if (fs.existsSync(VERSION_PATH)) {
+  if (fs.existsSync(file)) {
     try {
-      local = JSON.parse(readUtf8(VERSION_PATH));
+      local = JSON.parse(readUtf8(file));
     } catch (error) {
       // 작업 중 버전 파일이 손상되어도 마지막 커밋으로 복원할 수 있다.
       if (!committed || !(error instanceof SyntaxError)) throw error;
     }
   }
+  return local;
+}
+
+function releaseInfo(built) {
+  const committed = committedJson(VERSION_PATH);
+  const local = localJson(VERSION_PATH, committed);
   const base = committed ?? local;
   // 화면 번호를 내부 식별자에도 포함해 이전 화면으로 되돌린 경우에도 업데이트를 감지한다.
   const source = createHash("sha256").update(built);
@@ -166,7 +175,7 @@ function formatKoreanTime(updatedAt) {
   return `${year}.${month}.${day} ${hour}:${minute}`;
 }
 
-function renderRelease() {
+function renderRelease(note) {
   const template = readUtf8(TEMPLATE_PATH);
   const styles = readUtf8(STYLE_PATH).trimEnd();
   const app = readUtf8(APP_PATH).trimEnd();
@@ -181,40 +190,58 @@ function renderRelease() {
   let built = replaceToken(template, STYLE_TOKEN, styles);
   built = replaceToken(built, APP_TOKEN, makeInlineScriptHtmlSafe(app));
   built = replaceToken(built, MOTION_TOKEN, makeInlineScriptHtmlSafe(motion));
+  const assets = [], vendors = {};
   for (const asset of BRAND_MEDIA) {
     const data = fs.readFileSync(path.join(LOGO_DIR, asset.file)).toString("base64");
+    assets.push(data);
     built = replaceToken(built, asset.token, `data:${asset.type};base64,${data}`);
   }
   for (const vendor of VENDOR_SCRIPTS) {
     const vendorContent = makeInlineScriptHtmlSafe(readUtf8(vendor.path).trimEnd());
+    vendors[vendor.name] = vendorContent;
     assertInlineScriptIsHtmlSafe(vendorContent, vendor.path);
     built = replaceToken(built, vendor.token, vendorContent);
   }
+  // 내역을 추가하는 작업 자체가 다음 버전을 만들지 않도록 먼저 버전을 결정한다.
   const release = releaseInfo(built);
   const { version, displayVersion, updatedAt } = release;
+  const koreaTime = formatKoreanTime(updatedAt);
+  const committed = committedJson(HISTORY_PATH);
+  const history = makeHistory({
+    release, date: koreaTime.slice(0, 10).replaceAll(".", "-"), note,
+    committed, local: localJson(HISTORY_PATH, committed),
+    areas: fingerprints({ template, app, styles, motion, assets, vendors }),
+    buttons: buttonLabels(template, app),
+  });
   let html = replaceToken(built, VERSION_TOKEN, version);
   html = replaceToken(html, LABEL_TOKEN, displayVersion);
   html = replaceToken(html, UPDATED_TOKEN, updatedAt);
-  html = replaceToken(html, KST_TOKEN, formatKoreanTime(updatedAt));
+  html = replaceToken(html, KST_TOKEN, koreaTime);
+  html = replaceToken(html, HISTORY_TOKEN, renderHistory(history));
   assertNoInlineTokens(html, "index.html");
-  return { html, manifest: JSON.stringify(release) + "\n" };
+  return [
+    [INDEX_PATH, html],
+    [VERSION_PATH, JSON.stringify(release) + "\n"],
+    [HISTORY_PATH, JSON.stringify(history, null, 2) + "\n"],
+  ];
 }
 
 function build() {
-  const { html, manifest } = renderRelease();
-  writeUtf8(INDEX_PATH, html);
-  writeUtf8(VERSION_PATH, manifest);
-  console.log("index.html과 version.json을 생성했습니다.");
+  const [, , , flag, text] = process.argv;
+  if (flag && (flag !== "--note" || !text?.trim() || process.argv.length > 5)) {
+    throw new Error('사용법: npm run build -- --note "업데이트 설명"');
+  }
+  for (const [file, content] of renderRelease(text?.trim())) writeUtf8(file, content);
+  console.log("프로그램과 버전 정보, 업데이트 내역을 생성했습니다.");
 }
 
 function check() {
-  const { html, manifest } = renderRelease();
-  for (const [file, expected] of [[INDEX_PATH, html], [VERSION_PATH, manifest]]) {
+  for (const [file, expected] of renderRelease()) {
     if (!fs.existsSync(file) || readUtf8(file) !== expected) {
       throw new Error(`${path.basename(file)}이 소스와 일치하지 않습니다. npm run build를 실행하세요.`);
     }
   }
-  console.log("index.html과 version.json이 소스와 일치합니다.");
+  console.log("프로그램과 버전 정보, 업데이트 내역이 일치합니다.");
 }
 
 function printUsage() {
