@@ -1,5 +1,6 @@
 "use strict";
 const { createHash } = require("node:crypto");
+const { guideFor, buttonGuide, includePastGuides } = require("./release-guides");
 
 // 바뀐 코드나 데이터 자체를 공개하지 않고 이용자가 알아볼 수 있는 기능 이름만 기록한다.
 const sections = [
@@ -62,37 +63,60 @@ function buttonLabels(template, app) {
 }
 
 function automaticNotes(base, after, buttons) {
-  if (!base) return ["프로그램의 첫 버전을 배포했습니다."];
+  const notes = new Map();
+  function add(text, key) {
+    notes.set(text, guideFor(key, buttons));
+  }
+  if (!base) {
+    add("프로그램의 첫 버전을 배포했습니다.", "upload");
+    return notes;
+  }
   const before = base.areas;
-  if (!before) return ["새 버전이 나올 때마다 업데이트 날짜와 변경된 기능이 이 목록에 자동으로 추가됩니다."];
-  const notes = [];
+  if (!before) {
+    add("새 버전이 나올 때마다 업데이트 날짜와 변경된 기능이 이 목록에 자동으로 추가됩니다.", "autoHistory");
+    return notes;
+  }
   if (base.buttons) {
     for (const [id, text] of Object.entries(buttons)) {
       const old = base.buttons[id];
       if (old === text || (!old && Object.values(base.buttons).includes(text))) continue;
-      notes.push(old ? `버튼 이름 변경 · ‘${old}’ → ‘${text}’` : `‘${text}’ 버튼을 추가했습니다.`);
+      const change = old ? `버튼 이름 변경 · ‘${old}’ → ‘${text}’` : `‘${text}’ 버튼을 추가했습니다.`;
+      notes.set(change, buttonGuide(id, old, buttons));
     }
   }
   const changed = sections.filter(([key]) => before[key] !== after[key]);
+  const addingGuides = !base.entries[0]?.guides && before.history !== after.history;
   for (const [key, , description] of changed) {
-    if (notes.length && key === "app") continue;
-    notes.push(description);
+    if (notes.size && key === "app") continue;
+    if (addingGuides && key === "style") continue;
+    if (addingGuides && key === "history") {
+      add("변경 사항마다 **개선 목적**과 **사용 방법**을 자동으로 기록합니다.", "guides");
+    } else {
+      add(description, key);
+    }
   }
-  return notes.length ? [...new Set(notes)] : ["프로그램의 내부 구성을 정리했습니다."];
+  if (!notes.size) add("프로그램의 내부 구성을 정리했습니다.", "app");
+  return notes;
 }
 
-function makeHistory({ release, date, areas, buttons, committed, local, note }) {
+function makeHistory({ release, date, areas, buttons, committed, local, note, purpose, usage }) {
   const base = committed ?? local;
   const { version, displayVersion } = release;
   // 확정된 기록은 유지하고, 같은 커밋을 준비하는 동안에는 맨 위 한 항목만 갱신한다.
   const saved = committed?.version === version ? committed : local?.version === version ? local : null;
-  const previous = base?.entries || [];
-  const savedChanges = saved?.entries[0]?.displayVersion === displayVersion ? saved.entries[0].changes : null;
-  const changes = note && !committed?.entries.some(entry => entry.displayVersion === displayVersion)
-    ? [note]
-    : savedChanges ?? automaticNotes(base, areas, buttons);
-  const entry = { displayVersion, date, changes };
-  return { version, areas, buttons, entries: [entry, ...previous.filter(e => e.displayVersion !== displayVersion)] };
+  const previous = (base?.entries || []).filter(e => e.displayVersion !== displayVersion)
+    .map(entry => includePastGuides(entry, base.buttons || buttons));
+  let entry = saved?.entries[0];
+  if (!entry?.guides || entry.displayVersion !== displayVersion) {
+    const notes = automaticNotes(base, areas, buttons);
+    entry = { displayVersion, date, changes: [...notes.keys()], guides: [...notes.values()] };
+  }
+  if ((note || purpose || usage) && !committed?.entries.some(e => e.displayVersion === displayVersion)) {
+    const combine = key => [...new Set(entry.guides.map(guide => guide[key]))].join(" ");
+    const guide = { purpose: purpose || combine("purpose"), usage: usage || combine("usage") };
+    entry = { ...entry, changes: [note || entry.changes.join(" ")], guides: [guide] };
+  }
+  return { version, areas, buttons, entries: [entry, ...previous] };
 }
 
 function escapeNote(value) {
@@ -101,9 +125,11 @@ function escapeNote(value) {
 }
 
 function renderHistory(history) {
-  return history.entries.map(({ displayVersion, date, changes }) => {
+  return history.entries.map(({ displayVersion, date, changes, guides }, index) => {
     if (!/^v\d+\.\d+$/.test(displayVersion) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        !Array.isArray(changes) || !changes.length || changes.some(s => typeof s !== "string" || !s.trim())) {
+        !Array.isArray(changes) || !changes.length || changes.some(s => typeof s !== "string" || !s.trim()) ||
+        !Array.isArray(guides) || guides.length !== changes.length ||
+        guides.some(g => [g?.purpose, g?.usage].some(s => typeof s !== "string" || !s.trim()))) {
       throw new Error("release-history.json에서 업데이트 내역을 확인하세요.");
     }
     return [
@@ -113,7 +139,15 @@ function renderHistory(history) {
       '            <time datetime="' + date + '">' + date.replaceAll("-", ".") + "</time>",
       "          </div>",
       "          <ul>",
-      ...changes.map(line => "            <li>" + escapeNote(line) + "</li>"),
+      ...changes.flatMap((line, i) => [
+        `            <li><details class="release-guide"${index === 0 ? " open" : ""}>`,
+        `              <summary>${escapeNote(line)}</summary>`,
+        "              <dl>",
+        `                <dt>개선 목적</dt><dd>${escapeNote(guides[i].purpose)}</dd>`,
+        `                <dt>사용 방법</dt><dd>${escapeNote(guides[i].usage)}</dd>`,
+        "              </dl>",
+        "            </details></li>",
+      ]),
       "          </ul>",
       "        </li>",
     ].join("\n");

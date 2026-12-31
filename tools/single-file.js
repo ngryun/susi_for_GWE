@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("node:child_process");
+const { parseArgs } = require("node:util");
 const { createHash } = require("node:crypto");
 const { fingerprints, buttonLabels, makeHistory, renderHistory } = require("./release-history");
 
@@ -175,7 +176,7 @@ function formatKoreanTime(updatedAt) {
   return `${year}.${month}.${day} ${hour}:${minute}`;
 }
 
-function renderRelease(note) {
+function renderRelease(overrides = {}) {
   const template = readUtf8(TEMPLATE_PATH);
   const styles = readUtf8(STYLE_PATH).trimEnd();
   const app = readUtf8(APP_PATH).trimEnd();
@@ -208,7 +209,7 @@ function renderRelease(note) {
   const koreaTime = formatKoreanTime(updatedAt);
   const committed = committedJson(HISTORY_PATH);
   const history = makeHistory({
-    release, date: koreaTime.slice(0, 10).replaceAll(".", "-"), note,
+    release, date: koreaTime.slice(0, 10).replaceAll(".", "-"), ...overrides,
     committed, local: localJson(HISTORY_PATH, committed),
     areas: fingerprints({ template, app, styles, motion, assets, vendors }),
     buttons: buttonLabels(template, app),
@@ -227,11 +228,15 @@ function renderRelease(note) {
 }
 
 function build() {
-  const [, , , flag, text] = process.argv;
-  if (flag && (flag !== "--note" || !text?.trim() || process.argv.length > 5)) {
-    throw new Error('사용법: npm run build -- --note "업데이트 설명"');
+  const { values } = parseArgs({
+    args: process.argv.slice(3),
+    options: { note: { type: "string" }, purpose: { type: "string" }, usage: { type: "string" } },
+  });
+  for (const key of Object.keys(values)) {
+    values[key] = values[key].trim();
+    if (!values[key]) throw new Error(`--${key} 항목에 내용을 입력하세요.`);
   }
-  for (const [file, content] of renderRelease(text?.trim())) writeUtf8(file, content);
+  for (const [file, content] of renderRelease(values)) writeUtf8(file, content);
   console.log("프로그램과 버전 정보, 업데이트 내역을 생성했습니다.");
 }
 
